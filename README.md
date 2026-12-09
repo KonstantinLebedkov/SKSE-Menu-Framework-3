@@ -12,6 +12,18 @@ https://github.com/QTR-Modding/SKSE-Menu-Framework-3-API
 
 Mods using the old header should be fully compatible; however, if you want to use the new features, you need to update the [header file](https://github.com/QTR-Modding/SKSE-Menu-Framework-3/blob/master/resources/SKSEMenuFramework.h)
 
+## Main menu control
+
+`SKSEMenuFramework::OpenMainMenu()` and `SKSEMenuFramework::CloseMainMenu()` use
+the Framework's normal open and close events without sending hotkey input.
+Closing also closes the Framework's settings window, just like native close.
+
+Call these on the game thread. They return `true` when the request is accepted,
+even if the menu was already in that state. Opening requires a ready renderer.
+Closing can also release an already-open Framework window while the renderer is
+unavailable. A missing export or an unready menu returns `false`.
+If a listener requests another transition during an open or close event, all
+listeners receive the current event before the framework applies that request.
 
 # New features 3.4
 
@@ -63,7 +75,7 @@ Now it is possible to create custom themes by simply placing JSON files with the
 
 The mod now has its own configuration menu, which allows you to customize many settings while in the game; all changes are persisted in the config file. You can access the menu on Options/Open Settings.
 
-If you are on a gamepad you can select this menu by pressing X
+With gamepad navigation enabled, press X to open Options. Under **Options → Open Settings**, **Enable gamepad navigation** controls whether the controller can interact with the open menu. The gamepad shortcut for opening and closing the menu is configured separately.
 
 ## Unpause
 

@@ -4,14 +4,21 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 #include "Application.h"
 #include "Theme.h"
 #include "Utils.h"
+
+namespace {
+    Config::FontSettings appliedFontSettings;
+}
+
 unsigned int Config::ToggleKey = 0x3B;
 uint8_t Config::ToggleMode = 0;
 unsigned int Config::ToggleKeyGamePad = 0;
 uint8_t Config::ToggleModeGamePad = 0;
+std::atomic_bool Config::EnableGamepadNavigation{true};
 int Config::DoublePressThreshold = 300;
 bool Config::ConsumeToggleKey = false;
 bool Config::FreezeTimeOnMenu = true;
@@ -30,6 +37,7 @@ bool Config::EnableVietnamese = false;
 float Config::FontSizeMedium = 32.0f;
 float Config::MinFontSize = 12.0f;
 float Config::MaxFontSize = 64.0f;
+bool Config::FontLoadFailed = false;
 
 void Config::Init() {
     const auto ini = new Ini("SKSEMenuFramework.ini");
@@ -40,6 +48,7 @@ void Config::Init() {
 
     ToggleKeyGamePad = GetKeyBinding(ini->GetString("ToggleKeyGamePad", ""), RE::INPUT_DEVICE::kGamepad);
     ToggleModeGamePad = GetToggleMode(ini->GetString("ToggleModeGamePad", "DoublePress"));
+    EnableGamepadNavigation = ini->GetBool("EnableGamepadNavigation", true);
     DoublePressThreshold = ini->GetInt("DoublePressThreshold", 300);
     if (DoublePressThreshold < 50) DoublePressThreshold = 50;
     if (DoublePressThreshold > 2000) DoublePressThreshold = 2000;
@@ -74,8 +83,7 @@ void Config::Init() {
         std::swap(MinFontSize, MaxFontSize);
     }
     FontSizeMedium = NormalizeFontSize(ini->GetFloat("FontSizeMedium", 32.0f));
-
-
+    RecordAppliedFontSettings(GetFontSettings());
 
     delete ini;
     delete[] menuStyleStr;
@@ -95,6 +103,7 @@ void Config::Save() {
 
     ini->SetBool("FreezeTimeOnMenu", FreezeTimeOnMenu);
     ini->SetBool("BlurBackgroundOnMenu", BlurBackgroundOnMenu);
+    ini->SetBool("EnableGamepadNavigation", EnableGamepadNavigation.load());
 
 
     if (ToggleMode == 0) {
@@ -127,30 +136,44 @@ void Config::Save() {
 
     // Fonts Section
     ini->SetSection("Fonts");
-    ini->SetString("PrimaryFont", PrimaryFont.c_str());
-    ini->SetBool("EnableChinese", EnableChinese);
-    ini->SetBool("EnableJapanese", EnableJapanese);
-    ini->SetBool("EnableKorean", EnableKorean);
-    ini->SetBool("EnableCyrillic", EnableCyrillic);
-    ini->SetBool("EnableThai", EnableThai);
-    ini->SetBool("EnableTurkish", EnableTurkish);
-    ini->SetBool("EnablePolish", EnablePolish);
-    ini->SetBool("EnableVietnamese", EnableVietnamese);
+    const auto& glyphRanges = appliedFontSettings.glyphRanges;
+    ini->SetString("PrimaryFont", appliedFontSettings.primaryFont.c_str());
+    ini->SetBool("EnableChinese", glyphRanges.Chinese);
+    ini->SetBool("EnableJapanese", glyphRanges.Japanese);
+    ini->SetBool("EnableKorean", glyphRanges.Korean);
+    ini->SetBool("EnableCyrillic", glyphRanges.Cyrillic);
+    ini->SetBool("EnableThai", glyphRanges.Thai);
+    ini->SetBool("EnableTurkish", glyphRanges.Turkish);
+    ini->SetBool("EnablePolish", glyphRanges.Polish);
+    ini->SetBool("EnableVietnamese", glyphRanges.Vietnamese);
 
     ini->SetFloat("MinFontSize", MinFontSize);
     ini->SetFloat("MaxFontSize", MaxFontSize);
-    ini->SetFloat("FontSizeMedium", FontSizeMedium);
+    ini->SetFloat("FontSizeMedium", appliedFontSettings.size);
 
     // Save to file
     if (!ini->Save()) {
-        // Log error if save fails
-        // logger::error("Failed to save configuration to INI file");
+        logger::error("Failed to save SKSEMenuFramework.ini.");
     }
 
     delete ini;
 }
 
 void Config::LoadStyle() { Theme::LoadJsonStyle(MenuStyles[MenuStyle]); }
+
+Config::FontSettings Config::GetFontSettings() { return {PrimaryFont, GetGlyphRangeSelection(), FontSizeMedium}; }
+
+void Config::RecordAppliedFontSettings(FontSettings settings, bool usingFallback) {
+    appliedFontSettings = std::move(settings);
+    FontLoadFailed = usingFallback;
+}
+
+void Config::RestoreAppliedFontSettings() {
+    PrimaryFont = appliedFontSettings.primaryFont;
+    SetGlyphRangeSelection(appliedFontSettings.glyphRanges);
+    FontSizeMedium = appliedFontSettings.size;
+    FontLoadFailed = true;
+}
 
 Config::GlyphLanguage Config::GetGlyphLanguage() {
     const std::array enabledRanges = {EnableChinese, EnableJapanese, EnableKorean, EnableCyrillic,

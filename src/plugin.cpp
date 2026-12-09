@@ -20,7 +20,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     #endif
     logger::info("Plugin loaded");
     SKSE::Init(skse);
-    logger::info("HUD lifecycle patch 1.0.2 active (Framework 3.23 port)");
+    logger::info("HUD lifecycle patch 1.0.6 active (Framework 3.24 port)");
     // Connect to ImGuiVRHelper at kPostPostLoad — by then the helper has
     // registered its handshake listener (at kPostLoad), so this reaches it
     // regardless of load order.

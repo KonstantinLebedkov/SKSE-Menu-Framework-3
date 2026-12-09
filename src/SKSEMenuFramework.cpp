@@ -121,6 +121,10 @@ uint32_t GetMenuFrameworkAPIVersion() { return MENU_FRAMEWORK_API_VERSION; }
 
 WindowInterface* GetMainWindow() { return WindowManager::MainInterface; }
 
+bool OpenMainMenu() { return WindowManager::Open(); }
+
+bool CloseMainMenu() { return WindowManager::Close(); }
+
 void SetHotkeyEnabled(bool enabled) { UI::Renderer::hotkeyEnabled.store(enabled); }
 
 bool IsHotkeyEnabled() { return UI::Renderer::hotkeyEnabled.load(); }
